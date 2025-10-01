@@ -1,0 +1,75 @@
+const TelegramBot = require('node-telegram-bot-api');
+
+// PON AQUÍ EL TOKEN QUE TE DA @BotFather EN TELEGRAM
+const token = '8248122818:AAG7a-xz0X2wxH8e-GrvmtoeYOpJjKfZ-UU';
+const bot = new TelegramBot(token, { polling: true });
+
+// Stock inicial
+const stock = {
+  "Strawberry Watermelon": 10,
+  "Mixed Berries": 10,
+  "Watermelon ice": 10,
+  "Strawberry ice": 10,
+  "Blueberry ice": 10,
+  "Lemon lime": 10,
+  "Strawberry kiwi": 10,
+  "Strawberry": 10
+};
+
+// Mensaje de bienvenida
+bot.onText(/\/start/, (msg) => {
+  bot.sendMessage(msg.chat.id, `Bienvenido al Gestor de Vapers!\nUsa /venta para vender y /stock para ver stock.`);
+});
+
+// Mostrar stock
+bot.onText(/\/stock/, (msg) => {
+  let mensaje = "Stock total:\n";
+  for (const sabor in stock) {
+    mensaje += `${sabor}: ${stock[sabor]} unidades\n`;
+  }
+  bot.sendMessage(msg.chat.id, mensaje);
+});
+
+// Comando de venta
+bot.onText(/\/venta/, (msg) => {
+  const chatId = msg.chat.id;
+
+  // Crear opciones de precio
+  const precios = {
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: "10€", callback_data: "precio_10" }],
+        [{ text: "12€", callback_data: "precio_12" }],
+        [{ text: "15€", callback_data: "precio_15" }]
+      ]
+    }
+  };
+
+  bot.sendMessage(chatId, "Selecciona el precio:", precios);
+});
+
+// Manejar selección de precio y sabores
+bot.on('callback_query', (query) => {
+  const chatId = query.message.chat.id;
+  const data = query.data;
+
+  if (data.startsWith("precio_")) {
+    const precio = data.split("_")[1];
+    // Mostrar sabores con botones
+    const keyboard = Object.keys(stock).map(sabor => ([{
+      text: `${sabor} (${stock[sabor]} unidades)`,
+      callback_data: `vender_${sabor}`
+    }]));
+    bot.sendMessage(chatId, `Precio seleccionado: ${precio}€\nElige sabor a vender:`, {
+      reply_markup: { inline_keyboard: keyboard }
+    });
+  } else if (data.startsWith("vender_")) {
+    const sabor = data.split("_")[1];
+    if (stock[sabor] > 0) {
+      stock[sabor]--;
+      bot.answerCallbackQuery(query.id, { text: `Has vendido 1 unidad de ${sabor}. Stock restante: ${stock[sabor]}` });
+    } else {
+      bot.answerCallbackQuery(query.id, { text: `No hay stock de ${sabor}` });
+    }
+  }
+});
